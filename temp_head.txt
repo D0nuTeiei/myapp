@@ -1,0 +1,211 @@
+import React, { useMemo, useState } from 'react';
+import { Image } from 'expo-image';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  FlatList,
+  TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Link } from 'expo-router';
+import AppHeader from '@/components/app-header';
+import CartPopup from '@/components/cart-popup';
+import { useCart } from '@/context/cart';
+
+type MenuItem = {
+  id: string;
+  name: string;
+  price: number;
+};
+
+const MENU_ITEMS: MenuItem[] = [
+  { id: '1', name: 'ก๋วยเตี๋ยวต้มยำ', price: 50 },
+  { id: '2', name: 'กะเพราหมูกรอบ', price: 60 },
+  { id: '3', name: 'ต้มยำกุ้ง', price: 80 },
+  { id: '4', name: 'ปลากับกินข้าว', price: 120 },
+  { id: '5', name: 'คอหมูย่าง', price: 60 },
+  { id: '6', name: 'ก๋วยเตี๋ยวน้ำตก', price: 50 },
+];
+
+export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const layout = useMemo(() => {
+    const columns = 2; // keep home grid stable
+    const padding = 16;
+    const gap = 14;
+    const cardWidth = (width - padding * 2 - gap * (columns - 1)) / columns;
+    const imageSize = Math.min(110, Math.round(cardWidth * 0.58));
+    return { columns, padding, gap, cardWidth, imageSize };
+  }, [width]);
+  const [cartVisible, setCartVisible] = useState(false);
+  const { addItem } = useCart();
+  return (
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.container}>
+        {/* Header */}
+        <AppHeader cartCount={1} onCartPress={() => setCartVisible(true)} />
+
+        {/* Section title */}
+        <View style={styles.sectionTitleRow}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={styles.sectionTitle}>รายการเมนู</Text>
+            <Ionicons name="chevron-down" size={18} color="#fff" />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={styles.dineInText}>Dine In</Text>
+            <Ionicons name="chevron-down" size={18} color="#9EA3A8" />
+          </View>
+        </View>
+
+        {/* Search / location */}
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={18} color="#C9CDD1" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.searchPrimary}>ตำแหน่งของคุณ</Text>
+            <Text style={styles.searchSecondary}>โรงอาหารคณะวิทยาศาสตร์ มหาวิทยาลัย...</Text>
+          </View>
+          <View style={styles.searchAction}>
+            <MaterialCommunityIcons name="crosshairs-gps" size={16} color="#C9CDD1" />
+          </View>
+          <View style={styles.searchAction}>
+            <MaterialCommunityIcons name="qrcode-scan" size={16} color="#C9CDD1" />
+          </View>
+        </View>
+
+        {/* Grid of menu cards */}
+        <FlatList
+          data={MENU_ITEMS}
+          keyExtractor={(item) => item.id}
+          numColumns={layout.columns}
+          contentContainerStyle={{ paddingHorizontal: layout.padding, paddingBottom: 36 }}
+          scrollEnabled={false}
+          renderItem={({ item, index }) => (
+            <MenuCard
+              item={item}
+              cardWidth={layout.cardWidth}
+              imageSize={layout.imageSize}
+              isLeft={index % layout.columns === 0}
+              gap={layout.gap}
+            />
+          )}
+        />
+      </ScrollView>
+
+      <CartPopup visible={cartVisible} onClose={() => setCartVisible(false)} />
+    </SafeAreaView>
+  );
+}
+
+function MenuCard({ item, cardWidth, imageSize, isLeft, gap }: { item: MenuItem; cardWidth: number; imageSize: number; isLeft: boolean; gap: number }) {
+  const { addItem } = useCart();
+  return (
+    <Link
+      href={{ pathname: "/menu/[id]", params: { id: item.id, name: item.name, price: String(item.price) } }}
+      asChild
+    >
+      <TouchableOpacity
+        activeOpacity={0.85}
+        style={[styles.card, { width: cardWidth, marginBottom: 34 }, isLeft ? { marginRight: gap } : null] }
+      >
+        <View style={styles.cardAccent} />
+        <View style={styles.cardThumbWrap}>
+          <Image
+            source={require('@/assets/images/react-logo.png')}
+            style={{ width: imageSize, height: imageSize, borderRadius: imageSize / 2 }}
+            contentFit="cover"
+          />
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <View style={styles.cardMetaRow}>
+          <Text style={styles.cardRating}>5</Text>
+          <Ionicons name="star" size={12} color="#FF6B3D" />
+        </View>
+        <Text style={styles.cardPrice}>{item.price} บาท</Text>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={(e) => {
+            // prevent navigating when pressing the plus
+            // @ts-ignore
+            if (e.stopPropagation) e.stopPropagation();
+            addItem({ id: `${item.id}-${Date.now()}`, name: item.name, price: item.price });
+          }}
+        >
+          <Ionicons name="add" size={18} color="#fff" />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: '#000',
+    position: 'relative',
+  },
+  container: {
+    paddingBottom: 24,
+  },
+  header: {
+    backgroundColor: '#B04834',
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 18,
+    marginBottom: 18,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerTitle: {
+    color: '#fff',
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  headerSubtitle: {
+    color: '#F3D1C8',
+    marginTop: 2,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  sectionTitleRow: {
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  dineInText: {
+    color: '#C9CDD1',
+    fontSize: 14,
+  },
+  searchBar: {
+    marginHorizontal: 16,
+    backgroundColor: '#2B2F36',
+    borderRadius: 24,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 18,
+  },
+
+});
